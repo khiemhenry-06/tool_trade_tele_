@@ -1,75 +1,70 @@
-# Bot copy tín hiệu Telegram → MT5
+# GoldNova Bridge — Bot copy tín hiệu Telegram → MT5
 
-Tự động đọc tín hiệu từ một kênh/group Telegram, bóc tách (BUY/SELL, symbol, SL, TP)
-và vào lệnh trên MetaTrader 5.
+Tự động đọc tín hiệu từ kênh Telegram, bóc tách (BUY/SELL, Entry, SL, TP) và vào lệnh
+trên MetaTrader 5. Có **dashboard web** để bật/tắt, đổi cài đặt và xem log trực tiếp.
 
-> Đã chỉnh sẵn cho kênh **GoldNovaTrading.app (XAUUSD-M1)**: chỉ bắt tin có `NEW SIGNAL`,
-> bỏ qua tin báo kết quả (`WIN`/`LOSS`, `Exit`, `P/L`) và tin tổng hợp. Vào lệnh thị trường
-> ngay khi có tín hiệu (`FORCE_MARKET = True`).
+> Đã chỉnh sẵn cho kênh **GoldNovaTrading.app (XAUUSD-M1)**: chỉ bắt tin `NEW SIGNAL`,
+> bỏ qua tin kết quả (`WIN`/`LOSS`, `Exit`, `P/L`) và tin tổng hợp; vào lệnh thị trường ngay.
 
 ## ⚠️ Đọc trước khi dùng
-- Thư viện `MetaTrader5` **chỉ chạy trên Windows** + cần app MT5 đã cài và đăng nhập.
-- **Luôn test trên tài khoản DEMO trước.** Auto-trade là rủi ro thật, lỗi parse hoặc
-  sai symbol có thể vào nhầm lệnh. Mình không kiểm thử được phần MT5 ở đây (môi trường Linux),
-  nên bạn phải tự chạy thử trên demo cho chắc.
+- `MetaTrader5` **chỉ chạy trên Windows** + cần app MT5 đã cài và đăng nhập.
+- **Luôn test trên tài khoản DEMO trước.** Lỗi parse hoặc sai symbol có thể vào nhầm lệnh.
 - Đây là công cụ, không phải lời khuyên đầu tư.
 
-## 1. Cài đặt
-Cần Windows, Python 3.10 trở lên, và MT5 đã cài sẵn.
+## Cài đặt (Windows, Python 3.10+)
 ```bat
 pip install -r requirements.txt
 ```
 
-## 2. Lấy thông tin Telegram
-1. Vào https://my.telegram.org → **API development tools**.
-2. Tạo app, lấy `api_id` và `api_hash`.
-3. Điền vào `config.py` (kèm số điện thoại Telegram).
+## Các bước chạy
+1. **Điền `config.py`**: api_id/api_hash + số điện thoại Telegram, kênh tín hiệu, tài khoản MT5.
+   Quan trọng: nếu broker đặt tên vàng là `XAUUSDm`, `XAUUSD.pro`... thì điền `SYMBOL_SUFFIX`.
+2. **Đăng nhập Telegram một lần** (tạo phiên, nhập mã gửi về máy):
+   ```bat
+   python login.py
+   ```
+3. **Mở dashboard**:
+   ```bat
+   python app.py
+   ```
+   Rồi vào trình duyệt: http://127.0.0.1:5000
 
-## 3. Điền `config.py`
-- `SIGNAL_CHANNELS`: tên kênh (`@kenh`) hoặc ID (`-100...`).
-- `MT5_LOGIN`, `MT5_PASSWORD`, `MT5_SERVER`, `MT5_PATH`.
-- `SYMBOL_MAP`: ánh xạ tên trong tín hiệu → tên đúng của broker.
-  Ví dụ tín hiệu ghi `GOLD` nhưng broker là `XAUUSD` → thêm `"GOLD": "XAUUSD"`.
-- `SYMBOL_SUFFIX`: nếu broker dùng hậu tố như `.m`, `.pro` thì điền vào.
-- `LOT_MODE`: `"fixed"` (lot cố định) hoặc `"risk"` (tự tính theo % tài khoản, cần SL).
+## Dùng dashboard
+- **Biển báo chế độ** to ở trên: vàng = TEST (không vào lệnh thật), đỏ = LIVE (vào lệnh thật).
+- **Công tắc TEST / LIVE** + nút **BẬT BOT / TẮT BOT**. Chuyển LIVE sẽ có hộp xác nhận.
+- **Cài đặt rủi ro**: lot, hậu tố symbol, kênh, số TP... Bấm **Lưu** (phải tắt bot mới sửa được).
+  Thay đổi được lưu vào `overrides.json` nên giữ nguyên sau khi khởi động lại.
+- **Tín hiệu gần đây** + **Nhật ký trực tiếp** cập nhật ~1,5 giây/lần.
+- **Vị thế đang mở** hiện ra khi chạy LIVE và đã kết nối MT5.
 
-## 4. Test parser với tín hiệu THẬT
-Quan trọng nhất — mỗi kênh viết một kiểu. Mở `signal_parser.py`, dán vài tin
-nhắn thật của kênh bạn vào danh sách `samples` rồi chạy:
-```bat
-python signal_parser.py
-```
-Xem nó bóc đúng direction / symbol / SL / TP chưa. Nếu sai, chỉnh các regex
-`_SL_RE`, `_TP_RE`, `_ENTRY_RE` cho khớp định dạng kênh đó.
+Khuyên dùng: bật chế độ **TEST** trước, theo dõi vài tiếng xem parse có đúng không, rồi mới
+chuyển **LIVE** trên tài khoản demo.
 
-## 5. Chạy thử (DRY_RUN)
-Để `DRY_RUN = True` trong `config.py`, rồi:
+## Không cần giao diện?
+Chạy thẳng bằng dòng lệnh (đọc `DRY_RUN` trong `config.py`):
 ```bat
 python main.py
 ```
-Lần đầu Telethon hỏi mã xác nhận gửi về Telegram — nhập 1 lần là xong.
-Bot sẽ in ra log mỗi khi có tín hiệu nhưng **không** vào lệnh. Để chạy vài tiếng,
-đối chiếu log với tín hiệu thật xem parse có chuẩn không.
 
-## 6. Chạy thật (trên DEMO trước!)
-Khi parse đã chuẩn, đổi `DRY_RUN = False` và chạy lại với tài khoản **demo**.
-Theo dõi file `bot.log`. Chạy ổn vài ngày rồi mới cân nhắc tài khoản thật.
-
-## Cách hoạt động
+## Cấu trúc
 ```
-Kênh Telegram → main.py (Telethon nghe tin)
-              → signal_parser.py (bóc tách thành Signal)
-              → mt5_executor.py (tính lot, vào lệnh MT5)
+config.py         cấu hình + secrets (dashboard ghi đè qua overrides.json)
+signal_parser.py  bóc tách tin nhắn -> Signal  (chạy riêng để test parser)
+mt5_executor.py   kết nối & gửi lệnh MT5
+bot_core.py       lõi chạy bot (dùng chung cho web và CLI)
+login.py          đăng nhập Telegram 1 lần
+app.py            dashboard web (Flask)
+main.py           chạy bằng dòng lệnh
+templates/index.html   giao diện dashboard
 ```
-- Tín hiệu có nhiều TP → chia lot mỗi TP một lệnh (`SPLIT_TP`).
-- Có giá entry cách xa giá hiện tại → tự đặt lệnh chờ (limit/stop);
-  gần thì vào lệnh thị trường ngay.
 
-## Giới hạn & hướng mở rộng
-- Tín hiệu kiểu liệt kê số không nhãn ("BUY XAU 2350 2340 2360") cần viết
-  thêm logic parse riêng theo thứ tự số.
-- Chưa xử lý tin "đóng lệnh" / "dời SL về entry" — có thể thêm bằng cách
-  bắt từ khóa ("close", "BE", "dời SL") trong `on_message`.
-- Bot bỏ qua tin chỉnh sửa (edited). Bật thêm `events.MessageEdited` nếu cần,
-  nhưng cẩn thận tránh vào lệnh trùng.
-- Muốn chạy 24/7 thì cân nhắc Windows VPS để máy không phải mở suốt.
+## Kiểm tra parser với tin thật
+```bat
+python signal_parser.py
+```
+Dán thêm tin thật vào danh sách `samples` để chắc parser bóc đúng định dạng kênh bạn theo dõi.
+
+## Giới hạn
+- Tín hiệu kiểu liệt kê số không nhãn cần viết thêm logic parse riêng.
+- Chưa xử lý tin "đóng lệnh" / "dời SL"; có thể thêm trong `bot_core.on_message`.
+- Dashboard dùng server phát triển của Flask (đủ cho 1 máy cá nhân, không để mở ra internet).

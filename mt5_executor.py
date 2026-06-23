@@ -35,6 +35,26 @@ def shutdown():
     mt5.shutdown()
 
 
+def get_positions():
+    """Trả về danh sách vị thế đang mở do bot/khác tạo."""
+    poss = mt5.positions_get()
+    if not poss:
+        return []
+    out = []
+    for p in poss:
+        out.append({
+            "ticket": p.ticket,
+            "symbol": p.symbol,
+            "type": "BUY" if p.type == mt5.POSITION_TYPE_BUY else "SELL",
+            "volume": p.volume,
+            "price_open": p.price_open,
+            "sl": p.sl,
+            "tp": p.tp,
+            "profit": p.profit,
+        })
+    return out
+
+
 def _broker_symbol(name: str) -> str:
     name = config.SYMBOL_MAP.get(name.upper(), name.upper())
     return name + config.SYMBOL_SUFFIX

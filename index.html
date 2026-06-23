@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GoldNova Bridge — Telegram → MT5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#13110D; --panel:#1B1813; --inset:#221E17; --line:#2E2A22;
+    --text:#ECE6D8; --muted:#9C9484; --gold:#E6B34D; --gold-dim:#8A6E2E;
+    --buy:#46B98A; --sell:#E0524E; --live:#E0524E;
+    --sans:'Space Grotesk',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    --mono:'JetBrains Mono',ui-monospace,'SF Mono',Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;line-height:1.45;
+    background-image:radial-gradient(1200px 500px at 80% -10%,rgba(230,179,77,.06),transparent 60%);}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 20px 60px}
+  a{color:var(--gold)}
+
+  /* header */
+  header{display:flex;align-items:center;justify-content:space-between;gap:16px;
+    padding-bottom:18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .mark{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;
+    background:linear-gradient(140deg,var(--gold),#b4862c);color:#1a1610;font-weight:700;
+    box-shadow:0 0 0 1px rgba(230,179,77,.25),0 8px 22px rgba(230,179,77,.18)}
+  .brand h1{font-size:18px;margin:0;letter-spacing:.2px}
+  .brand .sub{font:500 11px/1 var(--mono);color:var(--muted);letter-spacing:.18em;text-transform:uppercase;margin-top:4px}
+  .pill{display:inline-flex;align-items:center;gap:8px;font:600 12px/1 var(--mono);
+    padding:8px 12px;border:1px solid var(--line);border-radius:999px;color:var(--muted);background:var(--panel)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .dot.on{background:var(--buy);box-shadow:0 0 0 4px rgba(70,185,138,.16);animation:pulse 1.8s infinite}
+  .dot.live{background:var(--live);box-shadow:0 0 0 4px rgba(224,82,78,.16);animation:pulse 1.2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+
+  /* mode banner — the signature element */
+  .mode{margin:20px 0;border-radius:14px;padding:20px 22px;border:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;gap:18px;position:relative;overflow:hidden}
+  .mode .eyebrow{font:600 11px/1 var(--mono);letter-spacing:.22em;text-transform:uppercase;opacity:.85}
+  .mode .big{font-size:26px;font-weight:700;letter-spacing:.3px;margin-top:7px}
+  .mode .note{font-size:13px;color:var(--muted);margin-top:4px}
+  .mode .glyph{font-size:40px;opacity:.9}
+  .mode.test{background:linear-gradient(180deg,rgba(230,179,77,.10),rgba(230,179,77,.03));border-color:rgba(230,179,77,.35)}
+  .mode.test .eyebrow,.mode.test .glyph{color:var(--gold)}
+  .mode.live{background:linear-gradient(180deg,rgba(224,82,78,.14),rgba(224,82,78,.04));border-color:rgba(224,82,78,.45)}
+  .mode.live .eyebrow,.mode.live .glyph{color:var(--live)}
+  .mode.live::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:repeating-linear-gradient(135deg,rgba(224,82,78,.10) 0 12px,transparent 12px 26px);
+    animation:slide 9s linear infinite;opacity:.5}
+  @keyframes slide{to{transform:translateX(38px)}}
+
+  /* grid */
+  .grid{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+  @media(max-width:860px){.grid{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .card h2{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);
+    margin:0 0 14px;font-weight:600}
+  .card + .card{margin-top:18px}
+
+  /* controls */
+  .seg{display:flex;background:var(--inset);border:1px solid var(--line);border-radius:10px;padding:4px;gap:4px;margin-bottom:14px}
+  .seg button{flex:1;border:0;background:transparent;color:var(--muted);font-family:var(--sans);
+    font-weight:600;font-size:14px;padding:9px;border-radius:7px;cursor:pointer}
+  .seg button.active[data-v="test"]{background:rgba(230,179,77,.15);color:var(--gold)}
+  .seg button.active[data-v="live"]{background:rgba(224,82,78,.16);color:var(--live)}
+  .seg button:disabled{cursor:not-allowed;opacity:.55}
+  .power{width:100%;border:0;border-radius:11px;padding:15px;font-family:var(--sans);
+    font-weight:700;font-size:16px;cursor:pointer;letter-spacing:.3px;transition:transform .05s}
+  .power:active{transform:translateY(1px)}
+  .power.go{background:linear-gradient(180deg,var(--gold),#c4912f);color:#1a1610}
+  .power.stop{background:#2a2620;color:var(--sell);border:1px solid rgba(224,82,78,.4)}
+  .statrow{display:flex;justify-content:space-between;font-size:13px;padding:9px 0;border-top:1px solid var(--line)}
+  .statrow:first-of-type{margin-top:14px}
+  .statrow .k{color:var(--muted)} .statrow .v{font-family:var(--mono);font-weight:500}
+  .v.ok{color:var(--buy)} .v.off{color:var(--muted)} .v.bad{color:var(--sell)}
+
+  /* settings form */
+  label.f{display:block;font-size:12px;color:var(--muted);margin:12px 0 5px}
+  input,select{width:100%;background:var(--inset);border:1px solid var(--line);color:var(--text);
+    border-radius:9px;padding:9px 11px;font-family:var(--mono);font-size:13px}
+  input:focus,select:focus{outline:none;border-color:var(--gold-dim)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .check{display:flex;align-items:center;gap:9px;margin:12px 0;font-size:13px;color:var(--text)}
+  .check input{width:auto}
+  .save{margin-top:16px;width:100%;border:1px solid var(--gold-dim);background:transparent;color:var(--gold);
+    font-family:var(--sans);font-weight:600;font-size:14px;padding:11px;border-radius:9px;cursor:pointer}
+  .save:disabled{opacity:.45;cursor:not-allowed}
+  .hint{font-size:11.5px;color:var(--muted);margin-top:9px}
+
+  /* feed */
+  .feed-empty{color:var(--muted);font-size:13px;padding:8px 0}
+  .sig{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--line);
+    border-radius:10px;margin-bottom:9px;background:var(--inset)}
+  .chip{font:600 12px/1 var(--mono);padding:6px 9px;border-radius:6px;letter-spacing:.05em}
+  .chip.BUY{color:var(--buy);background:rgba(70,185,138,.13)}
+  .chip.SELL{color:var(--sell);background:rgba(224,82,78,.13)}
+  .sig .sym{font-weight:600}
+  .sig .px{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-left:auto;text-align:right}
+  .sig .px b{color:var(--text);font-weight:500}
+  .sig .tg{font:600 10px/1 var(--mono);padding:4px 7px;border-radius:5px;color:var(--muted);border:1px solid var(--line)}
+  .sig .tg.LIVE{color:var(--live);border-color:rgba(224,82,78,.4)}
+
+  /* console */
+  .console{background:#100E0A;border:1px solid var(--line);border-radius:10px;height:300px;overflow:auto;
+    padding:12px 14px;font-family:var(--mono);font-size:12.5px;line-height:1.7}
+  .console .ln{white-space:pre-wrap;word-break:break-word}
+  .console .t{color:#5f5a4f;margin-right:8px}
+  .console .ln.WARNING{color:var(--gold)}
+  .console .ln.ERROR{color:var(--sell)}
+  .console .ln.buy{color:var(--buy)} .console .ln.sell{color:var(--sell)}
+
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px}
+  th{text-align:left;color:var(--muted);font-weight:500;padding:7px 8px;border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+  td{padding:8px;border-bottom:1px solid var(--line)}
+  td.pos{color:var(--buy)} td.neg{color:var(--sell)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="mark">◆</div>
+      <div>
+        <h1>GoldNova Bridge</h1>
+        <div class="sub">Telegram → MetaTrader 5</div>
+      </div>
+    </div>
+    <span class="pill"><span id="statusDot" class="dot"></span><span id="statusText">Đang tải…</span></span>
+  </header>
+
+  <!-- SIGNATURE: mode banner -->
+  <div id="modeBanner" class="mode test">
+    <div>
+      <div class="eyebrow" id="modeEyebrow">Chế độ</div>
+      <div class="big" id="modeBig">—</div>
+      <div class="note" id="modeNote"></div>
+    </div>
+    <div class="glyph" id="modeGlyph">🛡️</div>
+  </div>
+
+  <div class="grid">
+
+    <!-- LEFT -->
+    <div>
+      <div class="card">
+        <h2>Điều khiển</h2>
+        <div class="seg" id="modeSwitch">
+          <button data-v="test">TEST</button>
+          <button data-v="live">LIVE</button>
+        </div>
+        <button id="powerBtn" class="power go">BẬT BOT</button>
+        <div class="statrow"><span class="k">Bot</span><span id="sRun" class="v off">tắt</span></div>
+        <div class="statrow"><span class="k">MT5</span><span id="sMt5" class="v off">chưa nối</span></div>
+        <div class="statrow"><span class="k">Kênh</span><span id="sChan" class="v">—</span></div>
+        <div class="statrow"><span class="k">Bật lúc</span><span id="sTime" class="v">—</span></div>
+      </div>
+
+      <div class="card">
+        <h2>Cài đặt rủi ro</h2>
+        <label class="f">Cách tính khối lượng</label>
+        <select id="LOT_MODE">
+          <option value="fixed">Lot cố định</option>
+          <option value="risk">Theo % rủi ro</option>
+        </select>
+        <div class="row2">
+          <div><label class="f">Lot cố định</label><input id="FIXED_LOT" type="number" step="0.01" min="0.01"></div>
+          <div><label class="f">Rủi ro %</label><input id="RISK_PERCENT" type="number" step="0.1" min="0.1"></div>
+        </div>
+        <label class="f">Hậu tố symbol của broker</label>
+        <input id="SYMBOL_SUFFIX" type="text" placeholder="vd: .m  hoặc  .pro  (để trống nếu không có)">
+        <label class="f">Kênh tín hiệu (phân tách bằng dấu phẩy)</label>
+        <input id="SIGNAL_CHANNELS" type="text" placeholder="@kenh_tin_hieu">
+        <div class="row2">
+          <div><label class="f">Tối đa số TP</label><input id="MAX_TP" type="number" min="1" max="10"></div>
+          <div><label class="f">Độ trượt giá</label><input id="DEVIATION" type="number" min="0"></div>
+        </div>
+        <div class="check"><input id="SPLIT_TP" type="checkbox"><label for="SPLIT_TP">Chia lot theo nhiều TP</label></div>
+        <div class="check"><input id="FORCE_MARKET" type="checkbox"><label for="FORCE_MARKET">Vào lệnh thị trường ngay</label></div>
+        <button id="saveBtn" class="save">Lưu cài đặt</button>
+        <div class="hint">Phải TẮT bot mới đổi được cài đặt. Đổi kênh cần bật lại bot.</div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div>
+      <div class="card">
+        <h2>Tín hiệu gần đây</h2>
+        <div id="signals"><div class="feed-empty">Chưa có tín hiệu nào.</div></div>
+      </div>
+
+      <div class="card">
+        <h2>Nhật ký trực tiếp</h2>
+        <div id="console" class="console"><div class="feed-empty">Đang chờ…</div></div>
+      </div>
+
+      <div class="card" id="posCard" style="display:none">
+        <h2>Vị thế đang mở</h2>
+        <table>
+          <thead><tr><th>Symbol</th><th>Lệnh</th><th>Lot</th><th>Giá mở</th><th>SL</th><th>TP</th><th>Lãi/lỗ</th></tr></thead>
+          <tbody id="posBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let pendingLive = false;      // chế độ chọn cho lần bật tới (false = TEST)
+let running = false;
+let formLoaded = false;
+
+const FIELDS = ["LOT_MODE","FIXED_LOT","RISK_PERCENT","SYMBOL_SUFFIX","SIGNAL_CHANNELS","MAX_TP","DEVIATION","SPLIT_TP","FORCE_MARKET"];
+
+function setMode(live){
+  pendingLive = live;
+  document.querySelectorAll('#modeSwitch button').forEach(b=>{
+    b.classList.toggle('active', b.dataset.v === (live?'live':'test'));
+  });
+  renderBanner();
+}
+
+function renderBanner(){
+  const live = running ? bannerLiveFromServer : pendingLive;
+  const el = $('modeBanner');
+  el.className = 'mode ' + (live ? 'live' : 'test');
+  $('modeEyebrow').textContent = live ? 'Chế độ LIVE' : 'Chế độ TEST';
+  $('modeBig').textContent = live ? 'ĐANG VÀO LỆNH THẬT' : 'KHÔNG VÀO LỆNH THẬT';
+  $('modeNote').textContent = live
+    ? 'Mọi tín hiệu hợp lệ sẽ được gửi thẳng vào tài khoản MT5.'
+    : 'Bot chỉ đọc và phân tích tín hiệu — an toàn để kiểm tra.';
+  $('modeGlyph').textContent = live ? '⚡' : '🛡️';
+}
+let bannerLiveFromServer = false;
+
+// mode switch
+document.querySelectorAll('#modeSwitch button').forEach(b=>{
+  b.onclick = () => { if(!running) setMode(b.dataset.v==='live'); };
+});
+
+// power
+$('powerBtn').onclick = async () => {
+  if(running){
+    await fetch('/api/stop',{method:'POST'});
+  } else {
+    if(pendingLive && !confirm('Bạn sắp chạy LIVE — bot sẽ vào lệnh THẬT trên MT5.\nTiếp tục?')) return;
+    await fetch('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({dry_run: !pendingLive})});
+  }
+  poll();
+};
+
+// save settings
+$('saveBtn').onclick = async () => {
+  const body = {DRY_RUN: !pendingLive};
+  FIELDS.forEach(id=>{
+    const el = $(id);
+    body[id] = el.type==='checkbox' ? el.checked : el.value;
+  });
+  const r = await fetch('/api/settings',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(body)});
+  const d = await r.json();
+  $('saveBtn').textContent = d.ok ? 'Đã lưu ✓' : (d.error || 'Lỗi');
+  setTimeout(()=>$('saveBtn').textContent='Lưu cài đặt',1500);
+};
+
+function fillForm(s){
+  FIELDS.forEach(id=>{
+    const el = $(id);
+    let v = s[id];
+    if(id==='SIGNAL_CHANNELS' && Array.isArray(v)) v = v.join(', ');
+    if(el.type==='checkbox') el.checked = !!v; else el.value = v;
+  });
+  setMode(!s.DRY_RUN);
+}
+
+function lockForm(lock){
+  FIELDS.forEach(id=>$(id).disabled = lock);
+  $('saveBtn').disabled = lock;
+  document.querySelectorAll('#modeSwitch button').forEach(b=>b.disabled = lock);
+}
+
+async function poll(){
+  try{
+    const s = await (await fetch('/api/status')).json();
+    running = s.running;
+    bannerLiveFromServer = !s.dry_run;
+
+    $('statusDot').className = 'dot ' + (s.running ? (s.dry_run?'on':'live') : '');
+    $('statusText').textContent = s.running ? (s.dry_run?'Đang chạy · TEST':'Đang chạy · LIVE') : 'Đã dừng';
+
+    $('sRun').textContent = s.running ? 'đang chạy' : 'tắt';
+    $('sRun').className = 'v ' + (s.running?'ok':'off');
+    $('sMt5').textContent = s.mt5_connected ? 'đã kết nối' : 'chưa nối';
+    $('sMt5').className = 'v ' + (s.mt5_connected?'ok':'off');
+    $('sChan').textContent = (s.channels||[]).join(', ') || '—';
+    $('sTime').textContent = s.started_at || '—';
+
+    $('powerBtn').textContent = s.running ? 'TẮT BOT' : 'BẬT BOT';
+    $('powerBtn').className = 'power ' + (s.running ? 'stop' : 'go');
+    lockForm(s.running);
+    if(!formLoaded && s.settings){ fillForm(s.settings); formLoaded = true; }
+    renderBanner();
+
+    const f = await (await fetch('/api/feed')).json();
+    renderSignals(f.events);
+    renderConsole(f.logs);
+
+    if(s.running && !s.dry_run && s.mt5_connected){
+      const p = await (await fetch('/api/positions')).json();
+      renderPositions(p.positions);
+    } else { $('posCard').style.display='none'; }
+  }catch(e){ /* server chưa sẵn sàng */ }
+}
+
+function renderSignals(ev){
+  const box = $('signals');
+  if(!ev || !ev.length){ box.innerHTML = '<div class="feed-empty">Chưa có tín hiệu nào.</div>'; return; }
+  box.innerHTML = ev.map(e=>`
+    <div class="sig">
+      <span class="chip ${e.direction}">${e.direction}</span>
+      <span class="sym">${e.symbol}</span>
+      <span class="px">entry <b>${e.entry??'—'}</b> · sl <b>${e.sl??'—'}</b> · tp <b>${(e.tps&&e.tps.length)?e.tps.join(' / '):'—'}</b></span>
+      <span class="tg ${e.mode}">${e.mode}</span>
+    </div>`).join('');
+}
+
+function renderConsole(logs){
+  const c = $('console');
+  if(!logs || !logs.length){ return; }
+  const near = c.scrollHeight - c.scrollTop - c.clientHeight < 60;
+  c.innerHTML = logs.map(l=>{
+    let extra = '';
+    const m = (l.msg||'');
+    if(/\bBUY\b/.test(m)) extra=' buy'; else if(/\bSELL\b/.test(m)) extra=' sell';
+    return `<div class="ln ${l.level}${extra}"><span class="t">${l.t}</span>${esc(m)}</div>`;
+  }).join('');
+  if(near) c.scrollTop = c.scrollHeight;
+}
+
+function renderPositions(pos){
+  const card=$('posCard'), body=$('posBody');
+  if(!pos || !pos.length){ card.style.display='none'; return; }
+  card.style.display='';
+  body.innerHTML = pos.map(p=>`
+    <tr><td>${p.symbol}</td><td>${p.type}</td><td>${p.volume}</td>
+    <td>${p.price_open}</td><td>${p.sl||'—'}</td><td>${p.tp||'—'}</td>
+    <td class="${p.profit>=0?'pos':'neg'}">${p.profit>=0?'+':''}${p.profit.toFixed(2)}</td></tr>`).join('');
+}
+
+function esc(s){return s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+
+setMode(false);
+poll();
+setInterval(poll, 1500);
+</script>
+</body>
+</html>

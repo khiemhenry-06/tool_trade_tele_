@@ -73,3 +73,15 @@ FORCE_MARKET = True
 
 DEVIATION = 20                         # độ trượt giá cho phép (points)
 MAGIC = 555000                         # mã nhận diện lệnh do bot tạo
+
+# ===================== (nội bộ) =====================
+# Nạp các thay đổi đã lưu từ dashboard web, nếu có. Không sửa tay phần này.
+import json as _json, os as _os
+_OVERRIDES = _os.path.join(_os.path.dirname(__file__), "overrides.json")
+if _os.path.exists(_OVERRIDES):
+    try:
+        with open(_OVERRIDES, encoding="utf-8") as _f:
+            for _k, _v in _json.load(_f).items():
+                globals()[_k] = _v
+    except Exception as _e:
+        print("Không đọc được overrides.json:", _e)
